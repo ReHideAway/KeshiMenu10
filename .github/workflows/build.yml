@@ -1,0 +1,63 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-x64:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -A x64
+
+      - name: Build Release
+        run: cmake --build build --config Release
+
+      - name: Run Tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Copy blocklist.json
+        run: Copy-Item blocklist.json build/Release/blocklist.json
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeshiMenu10-x64
+          path: |
+            build/Release/KeshiMenu10.exe
+            build/Release/KeshiMenu10Hook.dll
+            build/Release/KeshiMenu10Inspector.exe
+            build/Release/blocklist.json
+
+      - name: Create Release Zip
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $zip = "KeshiMenu10-$env:GITHUB_REF_NAME-x64.zip"
+          Compress-Archive -Path build/Release/KeshiMenu10.exe, build/Release/KeshiMenu10Hook.dll, build/Release/KeshiMenu10Inspector.exe, build/Release/blocklist.json -DestinationPath $zip -Force
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $zip = "KeshiMenu10-$tag-x64.zip"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $zip --clobber
+          } else {
+            gh release create $tag $zip --generate-notes
+          }

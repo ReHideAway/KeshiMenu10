@@ -1,0 +1,5 @@
+EXPORTS
+    InstallHook
+    UninstallHook
+    ReInstallHook
+    ForceReload
