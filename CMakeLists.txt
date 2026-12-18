@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(KeshiMenu10 VERSION 1.0.0 LANGUAGES C CXX)
+project(KeshiMenu10 VERSION 1.1.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "KeshiMenu10 requires a 64-bit (x64) build.")

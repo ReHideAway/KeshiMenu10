@@ -26,8 +26,15 @@ std::unordered_set<HMENU> g_managedSubMenus;
 bool g_initialized = false;
 LONG g_lastReloadGeneration = 0;
 
+struct HookEntry {
+    HHOOK hook = nullptr;
+    DWORD ownerPid = 0;
+    FILETIME creationTime{};
+    bool hasCreationTime = false;
+};
+
 // Active WH_CALLWNDPROC hooks keyed by Explorer thread ID (accessed from host EXE thread).
-std::unordered_map<DWORD, HHOOK> g_hooks;
+std::unordered_map<DWORD, HookEntry> g_hooks;
 
 struct SrwExclusiveGuard {
     SRWLOCK* lock;
@@ -347,6 +354,21 @@ bool GetExplorerPids(std::unordered_set<DWORD>& pids)
     return true;
 }
 
+bool TryGetThreadCreationTime(DWORD tid, FILETIME& outCreationTime)
+{
+    HANDLE hThread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
+    if (!hThread) {
+        return false;
+    }
+
+    FILETIME exitTime{};
+    FILETIME kernelTime{};
+    FILETIME userTime{};
+    const BOOL ok = GetThreadTimes(hThread, &outCreationTime, &exitTime, &kernelTime, &userTime);
+    CloseHandle(hThread);
+    return ok != FALSE;
+}
+
 void SyncHooks()
 {
     std::unordered_set<DWORD> explorerPids;
@@ -354,7 +376,7 @@ void SyncHooks()
         return;
     }
 
-    std::unordered_set<DWORD> liveThreads;
+    std::unordered_map<DWORD, DWORD> liveThreads;
     HANDLE hTSnap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
     if (hTSnap == INVALID_HANDLE_VALUE) {
         return;
@@ -365,7 +387,7 @@ void SyncHooks()
     if (Thread32First(hTSnap, &te)) {
         do {
             if (explorerPids.count(te.th32OwnerProcessID) != 0) {
-                liveThreads.insert(te.th32ThreadID);
+                liveThreads[te.th32ThreadID] = te.th32OwnerProcessID;
             }
         } while (Thread32Next(hTSnap, &te));
     }
@@ -373,19 +395,40 @@ void SyncHooks()
 
     for (auto it = g_hooks.begin(); it != g_hooks.end();) {
         if (liveThreads.count(it->first) == 0) {
-            UnhookWindowsHookEx(it->second);
+            UnhookWindowsHookEx(it->second.hook);
             it = g_hooks.erase(it);
         } else {
             ++it;
         }
     }
 
-    for (DWORD tid : liveThreads) {
-        if (g_hooks.count(tid) == 0) {
-            HHOOK h = SetWindowsHookExW(WH_CALLWNDPROC, CallWndProc, g_hInstance, tid);
-            if (h) {
-                g_hooks[tid] = h;
+    for (const auto& kv : liveThreads) {
+        const DWORD tid = kv.first;
+        const DWORD ownerPid = kv.second;
+
+        // Query creation time before installing the hook so a concurrent TID reuse
+        // fails safe (mismatch triggers re-hooking on the next SyncHooks call).
+        FILETIME creationTime{};
+        const bool hasCreationTime = TryGetThreadCreationTime(tid, creationTime);
+
+        auto it = g_hooks.find(tid);
+        if (it != g_hooks.end()) {
+            const HookEntry& existing = it->second;
+            const bool sameThread =
+                existing.ownerPid == ownerPid &&
+                existing.hasCreationTime &&
+                hasCreationTime &&
+                CompareFileTime(&existing.creationTime, &creationTime) == 0;
+            if (sameThread) {
+                continue;
             }
+            UnhookWindowsHookEx(existing.hook);
+            g_hooks.erase(it);
+        }
+
+        HHOOK h = SetWindowsHookExW(WH_CALLWNDPROC, CallWndProc, g_hInstance, tid);
+        if (h) {
+            g_hooks[tid] = {h, ownerPid, creationTime, hasCreationTime};
         }
     }
 }
@@ -401,7 +444,7 @@ extern "C" KESHIMENU10_HOOK_API BOOL InstallHook()
 extern "C" KESHIMENU10_HOOK_API void UninstallHook()
 {
     for (auto& kv : g_hooks) {
-        UnhookWindowsHookEx(kv.second);
+        UnhookWindowsHookEx(kv.second.hook);
     }
     g_hooks.clear();
 }
@@ -414,6 +457,7 @@ extern "C" KESHIMENU10_HOOK_API void ReInstallHook()
 extern "C" KESHIMENU10_HOOK_API void ForceReload()
 {
     InterlockedIncrement(&g_reloadGeneration);
+    UninstallHook();
     SyncHooks();
 }
 
