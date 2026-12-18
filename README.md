@@ -18,12 +18,12 @@ Windows 10 方式のエクスプローラ右クリックメニュー（クラシ
 
 ## インストールとアンインストール
 
-- **インストール**: 任意のフォルダに `KeshiMenu10.exe`、`KeshiMenu10Hook.dll`（必要に応じて `KeshiMenu10Inspector.exe`）と `blocklist.json` を配置し、`KeshiMenu10.exe` を実行します。自動起動したい場合はスタートアップフォルダへショートカットを登録してください。
+- **インストール**: 任意のフォルダに `KeshiMenu10.exe`、`KeshiMenu10Hook.dll`（必要に応じて `KeshiMenu10InspectorGUI.exe` / `KeshiMenu10Inspector.exe`）と `blocklist.json` を配置し、`KeshiMenu10.exe` を実行します。自動起動したい場合はスタートアップフォルダへショートカットを登録してください。
 - **アンインストール**: タスクトレイアイコンから `Exit` で終了し、フォルダごと削除してください。
 
 ## 使い方
 
-1. `KeshiMenu10Inspector.exe` を起動し、エクスプローラ上で右クリックしてメニュー項目の正確な文字列（アクセスキー表記 `(&M)` 等を含む）を確認します。
+1. `KeshiMenu10InspectorGUI.exe`（GUI版、テーブルの `Copy` ボタンから `blocklist.json` 用のエントリ形式でコピー可能）または `KeshiMenu10Inspector.exe`（コンソール版）を起動し、エクスプローラ上で右クリックしてメニュー項目の正確な文字列（アクセスキー表記 `(&M)` 等を含む）を確認します。
 2. `KeshiMenu10.exe` と同じフォルダに `blocklist.json` を作成・編集します（文字コードは UTF-8）。
 
 ```json
@@ -59,6 +59,7 @@ Windows 10 方式のエクスプローラ右クリックメニュー（クラシ
 タスクトレイアイコンを右クリックすると以下のメニューが表示されます。
 
 - `Reload`: フックを再同期し、次回のメニュー表示時に `blocklist.json` を強制再読み込みします。
+- `Open Config Folder`: 読み込んでいる `blocklist.json` が置かれているフォルダをエクスプローラで開きます。
 - `Exit`: 終了します。
 
 ## ビルド方法

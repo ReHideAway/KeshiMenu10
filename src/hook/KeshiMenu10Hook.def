@@ -3,3 +3,4 @@ EXPORTS
     UninstallHook
     ReInstallHook
     ForceReload
+    GetBlockListPath

@@ -5,9 +5,11 @@
 #define _UNICODE
 #endif
 #include <windows.h>
+#include <objbase.h>
 #include <shellapi.h>
 
 #include <cwchar>
+#include <string>
 
 #include "../hook/hook.h"
 
@@ -16,6 +18,7 @@ namespace {
 constexpr UINT IDI_APP = 101;
 constexpr UINT WM_TRAYICON = WM_APP + 1;
 constexpr UINT ID_RELOAD = 101;
+constexpr UINT ID_OPEN_CONFIG_FOLDER = 102;
 constexpr UINT ID_EXIT = 100;
 
 NOTIFYICONDATAW g_nid{};
@@ -61,6 +64,31 @@ void AddTrayIcon(HWND hWnd, HICON hIcon)
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 }
 
+void OpenConfigFolder()
+{
+    wchar_t configPath[MAX_PATH] = {};
+    if (!GetBlockListPath(configPath, static_cast<DWORD>(_countof(configPath)))) {
+        return;
+    }
+
+    wchar_t fullPath[MAX_PATH] = {};
+    DWORD fullLen = GetFullPathNameW(configPath, static_cast<DWORD>(_countof(fullPath)), fullPath, nullptr);
+    const std::wstring resolvedPath =
+        (fullLen > 0 && fullLen < _countof(fullPath)) ? fullPath : configPath;
+
+    const size_t pos = resolvedPath.find_last_of(L"\\/");
+    if (pos == std::wstring::npos) {
+        return;
+    }
+
+    const std::wstring folder = resolvedPath.substr(0, pos + 1);
+    const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    ShellExecuteW(nullptr, L"open", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (SUCCEEDED(hr)) {
+        CoUninitialize();
+    }
+}
+
 void Cleanup()
 {
     Shell_NotifyIconW(NIM_DELETE, &g_nid);
@@ -90,6 +118,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 return 0;
             }
             AppendMenuW(hMenu, MF_STRING, ID_RELOAD, L"Reload");
+            AppendMenuW(hMenu, MF_STRING, ID_OPEN_CONFIG_FOLDER, L"Open Config Folder");
             AppendMenuW(hMenu, MF_STRING, ID_EXIT, L"Exit");
 
             POINT pt{};
@@ -105,6 +134,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         switch (LOWORD(wParam)) {
         case ID_RELOAD:
             ForceReload();
+            break;
+        case ID_OPEN_CONFIG_FOLDER:
+            OpenConfigFolder();
             break;
         case ID_EXIT:
             PostQuitMessage(0);

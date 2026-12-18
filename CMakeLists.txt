@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(KeshiMenu10 VERSION 0.1.0 LANGUAGES C CXX)
+project(KeshiMenu10 VERSION 1.0.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "KeshiMenu10 requires a 64-bit (x64) build.")
@@ -46,6 +46,7 @@ target_link_libraries(KeshiMenu10 PRIVATE
     KeshiMenu10Hook
     user32
     shell32
+    ole32
 )
 
 add_executable(KeshiMenu10Inspector
@@ -56,6 +57,17 @@ target_link_libraries(KeshiMenu10Inspector PRIVATE
     user32
 )
 
+add_executable(KeshiMenu10InspectorGUI WIN32
+    src/inspector_gui/main.cpp
+    src/inspector_gui/KeshiMenu10InspectorGUI.rc
+)
+target_link_libraries(KeshiMenu10InspectorGUI PRIVATE
+    user32
+    gdi32
+    comctl32
+    uxtheme
+)
+
 add_executable(test_blocklist
     src/tests/test_blocklist.cpp
 )
@@ -64,11 +76,11 @@ target_link_libraries(test_blocklist PRIVATE
 )
 
 if(MSVC)
-    foreach(target IN ITEMS keshimenu10_common KeshiMenu10Hook KeshiMenu10 KeshiMenu10Inspector test_blocklist)
+    foreach(target IN ITEMS keshimenu10_common KeshiMenu10Hook KeshiMenu10 KeshiMenu10Inspector KeshiMenu10InspectorGUI test_blocklist)
         target_compile_options(${target} PRIVATE /W4 /utf-8 /guard:cf)
     endforeach()
 
-    foreach(target IN ITEMS KeshiMenu10 KeshiMenu10Inspector)
+    foreach(target IN ITEMS KeshiMenu10 KeshiMenu10Inspector KeshiMenu10InspectorGUI)
         target_link_options(${target} PRIVATE
             /DYNAMICBASE
             /HIGHENTROPYVA

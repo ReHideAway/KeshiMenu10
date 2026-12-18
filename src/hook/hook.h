@@ -19,4 +19,5 @@ KESHIMENU10_HOOK_API BOOL InstallHook();
 KESHIMENU10_HOOK_API void UninstallHook();
 KESHIMENU10_HOOK_API void ReInstallHook();
 KESHIMENU10_HOOK_API void ForceReload();
+KESHIMENU10_HOOK_API BOOL GetBlockListPath(wchar_t* outPath, DWORD outCch);
 }

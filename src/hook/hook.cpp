@@ -417,6 +417,20 @@ extern "C" KESHIMENU10_HOOK_API void ForceReload()
     SyncHooks();
 }
 
+extern "C" KESHIMENU10_HOOK_API BOOL GetBlockListPath(wchar_t* outPath, DWORD outCch)
+{
+    if (!outPath || outCch == 0) {
+        return FALSE;
+    }
+    BlockListState state;
+    InitBlockListPath(state, g_hInstance);
+    if (state.filePath.size() + 1 > outCch) {
+        return FALSE;
+    }
+    wmemcpy(outPath, state.filePath.c_str(), state.filePath.size() + 1);
+    return TRUE;
+}
+
 BOOL APIENTRY DllMain(HINSTANCE hInstance, DWORD reason, LPVOID)
 {
     if (reason == DLL_PROCESS_ATTACH) {
